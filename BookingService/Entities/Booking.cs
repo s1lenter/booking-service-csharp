@@ -71,10 +71,10 @@ public class Booking
     /// </summary>
     public void Confirm()
     {
-        if (Status != BookingStatus.AwaitConfirmation)
-            throw new BusinessException($"Статус заявки некорректен, заявка должна быть в статусе {BookingStatus.AwaitConfirmation}");
-
-        Status = BookingStatus.Confirmed;
+        if (Status == BookingStatus.AwaitConfirmation)
+        {
+            Status = BookingStatus.Confirmed;
+        }
     }
 
     /// <summary>
@@ -83,11 +83,17 @@ public class Booking
     /// </summary>
     public void Cancel(DateOnly currentDate)
     {
+        var currentTime = TimeOnly.FromDateTime(DateTime.Now);
+        var localDateTime = currentDate.ToDateTime(currentTime);
+        
         switch (Status)
         {
             case BookingStatus.Confirmed:
                 Status = BookingStatus.CancellationPending;
-                CancellationRequestedAt = new DateTimeOffset(currentDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                CancellationRequestedAt = new DateTimeOffset(
+                    localDateTime,
+                    TimeZoneInfo.Local.GetUtcOffset(localDateTime)
+                ).ToUniversalTime();
                 break;
             case BookingStatus.AwaitConfirmation:
                 // Бронирование ещё не подтверждено Catalog Service —

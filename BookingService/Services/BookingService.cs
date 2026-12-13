@@ -6,6 +6,7 @@ using BookingService.Infrastructure.Data;
 using BookingService.Infrastructure.Messaging;
 using BookingService.Infrastructure.Messaging.Contracts;
 using BookingService.Infrastructure.Notifications;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace BookingService.Services;
@@ -142,11 +143,24 @@ public class BookingService
             return;
         }
 
+        if (booking.Status == BookingStatus.CancellationPending)
+        {
+            _logger.LogWarning("Найдено бронирование: id={Id}, статус={Status}. Бронирование пропущено", 
+                booking.Id, booking.Status);
+        }
+
         _logger.LogInformation("Найдено бронирование: id={Id}, статус={Status}. Подтверждаем...",
             booking.Id, booking.Status);
 
         booking.Confirm();
-        await _repository.SaveAsync(booking);
+        try
+        {
+            await _repository.SaveAsync(booking);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await HandleBookingJobConfirmed(requestId);
+        }
 
         _logger.LogInformation("Бронирование успешно подтверждено: id={Id}, новый статус={Status}",
             booking.Id, booking.Status);
