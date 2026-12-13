@@ -143,11 +143,24 @@ public class BookingService
             return;
         }
 
+        if (booking.Status == BookingStatus.CancellationPending)
+        {
+            _logger.LogWarning("Найдено бронирование: id={Id}, статус={Status}. Бронирование пропущено", 
+                booking.Id, booking.Status);
+        }
+
         _logger.LogInformation("Найдено бронирование: id={Id}, статус={Status}. Подтверждаем...",
             booking.Id, booking.Status);
 
         booking.Confirm();
-        await _repository.SaveAsync(booking);
+        try
+        {
+            await _repository.SaveAsync(booking);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await HandleBookingJobConfirmed(requestId);
+        }
 
         _logger.LogInformation("Бронирование успешно подтверждено: id={Id}, новый статус={Status}",
             booking.Id, booking.Status);
@@ -180,13 +193,22 @@ public class BookingService
     }
 
     // TODO: Task 01 — откат отмены бронирования (компенсирующая транзакция)
-    public Task HandleCancellationError(Guid requestId) => throw new NotImplementedException();
+    public async Task HandleCancellationError(Guid requestId)
+    {
+        var booking = await _repository.FindByCatalogRequestIdAsync(requestId);
+
+        if (booking is not null)
+        {
+            booking.RollbackCancellation();
+            await _repository.SaveAsync(booking);
+        }
+    }
 
     /// <summary>Устаревший метод-заглушка — используйте HandleCancellationError</summary>
     public Task HandleError(Guid requestId) => HandleCancellationError(requestId);
 
     // TODO: Task 02 — реализовать агрегирующий запрос статистики бронирований
-    public Task<StatisticsResponse> GetStatistics() => throw new NotImplementedException();
+    public async Task<StatisticsResponse> GetStatistics() => await _repository.GetStatisticsAsync();
 
     // TODO: Task 04 — возвращать историю изменений статусов для указанного бронирования
     public Task<List<Entities.BookingStatusHistory>> GetBookingHistory(long bookingId)

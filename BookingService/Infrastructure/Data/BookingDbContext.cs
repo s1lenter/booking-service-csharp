@@ -54,10 +54,13 @@ public class BookingDbContext : DbContext
                 .HasColumnType("uuid");
 
             // TODO: Task 01 — убрать Ignore и настроить маппинг на колонку cancellation_requested_at
-            entity.Ignore(b => b.CancellationRequestedAt);
+            entity.Property(b => b.CancellationRequestedAt)
+                .HasColumnName("cancellation_requested_at")
+                .HasColumnType("timestamp with time zone");
 
             // TODO: Task 03 — убрать Ignore и настроить маппинг на системную колонку xmin
-            entity.Ignore(b => b.Version);
+            entity.Property(b => b.Version)
+                .IsRowVersion();
 
             entity.HasIndex(b => b.Status)
                 .HasDatabaseName("idx_bookings_status");
@@ -67,6 +70,10 @@ public class BookingDbContext : DbContext
 
             entity.HasIndex(b => b.ResourceId)
                 .HasDatabaseName("idx_bookings_resource_id");
+            
+            entity.HasIndex(x => x.Status)
+                .HasDatabaseName("idx_bookings_cancellation_pending")
+                .HasFilter("status = 4");
         });
     }
 }
