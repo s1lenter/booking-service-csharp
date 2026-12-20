@@ -104,4 +104,19 @@ public class BookingRepository
                                                      cancellationRequestedBefore - b.CancellationRequestedAt.Value > TimeSpan.FromMinutes(5));
         return await queryable.ToListAsync();
     }
+
+    public async Task<List<BookingStatusHistoryResponse>> GetBookingHistoryAsync(long bookingId)
+    {
+        return await _context.BookingStatusHistory.Where(b => b.BookingId == bookingId)
+            .OrderBy(b => b.ChangedAt)
+            .Select(b => new BookingStatusHistoryResponse
+            {
+                Id = bookingId,
+                BookingId = bookingId,
+                ChangedAt = b.ChangedAt,
+                StatusFrom = b.StatusFrom,
+                StatusTo = b.StatusTo
+            })
+            .ToListAsync();
+    }
 }

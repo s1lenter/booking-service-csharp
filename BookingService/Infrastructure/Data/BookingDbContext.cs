@@ -6,6 +6,7 @@ namespace BookingService.Infrastructure.Data;
 public class BookingDbContext : DbContext
 {
     public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<BookingStatusHistory> BookingStatusHistory => Set<BookingStatusHistory>();
 
     public BookingDbContext(DbContextOptions<BookingDbContext> options) : base(options) { }
 
@@ -75,5 +76,68 @@ public class BookingDbContext : DbContext
                 .HasDatabaseName("idx_bookings_cancellation_pending")
                 .HasFilter("status = 4");
         });
+
+        modelBuilder.Entity<BookingStatusHistory>(entity =>
+        {
+            entity.ToTable("booking_status_history");
+            
+            entity.HasKey(b => b.Id);
+            
+            entity.Property(b => b.Id)
+                .HasColumnName("id")
+                .UseIdentityByDefaultColumn();
+            
+            entity.Property(b => b.BookingId)
+                .HasColumnName("booking_id")
+                .IsRequired();
+
+            entity.Property(b => b.StatusFrom)
+                .HasColumnName("status_from")
+                .IsRequired();
+            
+            entity.Property(b => b.StatusTo)
+                .HasColumnName("status_to")
+                .IsRequired();
+            
+            entity.Property(b => b.ChangedAt)
+                .HasColumnName("changed_at")
+                .IsRequired();
+        });
+    }
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
+    {
+        ChangeTracker.DetectChanges();
+
+        var createdBookings = ChangeTracker
+            .Entries<Booking>()
+            .Where(entry => entry.State == EntityState.Added)
+            .ToList();
+
+        foreach (var entry in createdBookings)
+        {
+            var history = Entities.BookingStatusHistory.Create(
+                0,
+                BookingStatus.None,
+                BookingStatus.AwaitConfirmation);
+
+            history.Booking = entry.Entity;
+
+            await BookingStatusHistory.AddAsync(history, cancellationToken);
+        }
+        
+        var modifiedBookings = ChangeTracker
+            .Entries<Booking>()
+            .Where(entry => entry.State == EntityState.Modified && entry.Property(x => x.Status).IsModified)
+            .ToList();
+
+        foreach (var entry in modifiedBookings)
+        {
+            await BookingStatusHistory.AddAsync(
+                Entities.BookingStatusHistory.Create(entry.Entity.Id, entry.Property(x => x.Status).OriginalValue, 
+                    entry.Property(x => x.Status).CurrentValue), cancellationToken);
+        }
+
+        return await base.SaveChangesAsync(cancellationToken);
     }
 }
