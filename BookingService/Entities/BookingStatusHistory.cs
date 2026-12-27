@@ -8,6 +8,8 @@ public class BookingStatusHistory
     public BookingStatus? StatusFrom { get; private set; }
     public BookingStatus StatusTo { get; private set; }
     public DateTimeOffset ChangedAt { get; private set; }
+    
+    public Booking Booking { get; set; }
 
     private BookingStatusHistory() { }
 
